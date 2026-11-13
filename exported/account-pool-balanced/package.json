@@ -6,7 +6,7 @@
   "description": "Balance new Claude and Codex conversations by account usage, with durable per-conversation account assignments.",
   "engines": {
     "bb": ">=0.0",
-    "bbPluginSdk": ">=0.6.49"
+    "bbPluginSdk": ">=0.6.132"
   },
   "bb": {
     "name": "Balanced Account Pooler",
@@ -27,6 +27,7 @@
     "@dnd-kit/core": "^6.3.1",
     "@dnd-kit/sortable": "^10.0.0",
     "@dnd-kit/utilities": "^3.2.2",
+    "@get-bb/plugin-sdk": "0.6.132",
     "@radix-ui/react-collapsible": "^1.1.16",
     "@radix-ui/react-scroll-area": "^1.2.14",
     "@radix-ui/react-slot": "^1.3.0",
@@ -34,10 +35,9 @@
     "zod": "^4.3.6"
   },
   "devDependencies": {
-    "@get-bb/plugin-sdk": "0.6.49",
-    "@radix-ui/react-dialog": "^1.1.19",
-    "@radix-ui/react-dropdown-menu": "^2.1.20",
-    "@radix-ui/react-tooltip": "^1.2.12",
+    "@radix-ui/react-dialog": "^1.3.1",
+    "@radix-ui/react-dropdown-menu": "^2.2.1",
+    "@radix-ui/react-tooltip": "^1.4.1",
     "@testing-library/dom": "^10.4.1",
     "@testing-library/react": "^16.3.2",
     "@types/better-sqlite3": "^7.6.12",
@@ -52,7 +52,7 @@
     "jsdom": "^29.0.1",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
-    "tailwind-merge": "^3.4.0",
+    "tailwind-merge": "^3.7.0",
     "tsx": "^4.23.1",
     "typescript": "npm:@typescript/typescript6@^6.0.2",
     "vitest": "^4.1.1",

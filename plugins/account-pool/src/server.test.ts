@@ -398,6 +398,53 @@ describe("Account Pool config schema", () => {
 });
 
 describe("Account Pool plugin", () => {
+
+  it.each(["claude-code", "codex"])(
+    "routes %s health probes without a thread",
+    async (providerId) => {
+      const dataDir = await mkdtemp(path.join(tmpdir(), "bb-pool-health-"));
+      const host = createFakePluginHost({
+        pluginId: "account-pool-balanced",
+        dataDir,
+        sdk: sdkStubs(),
+      });
+      cleanups.push(async () => {
+        await host.harness.lifecycle.dispose();
+        await fs.rm(dataDir, { recursive: true, force: true });
+      });
+      await createAccountPoolPlugin({
+        fetch: async () => Response.json({}),
+        importCodexCredentials: async () => ({
+          accessToken: "oauth-test",
+          refreshToken: "refresh-test",
+          idToken: null,
+          accountId: "chatgpt-test",
+          email: "test@example.com",
+          expiresAt: Date.now() + 3_600_000,
+        }),
+      })(host.bb);
+      await host.harness.behavior.callRpc("account.add", {
+        provider: providerId === "codex" ? "codex" : "claude",
+        source: providerId === "codex"
+          ? { kind: "import" }
+          : { kind: "api-key", apiKey: "test-key" },
+        label: null,
+        priority: 100,
+      });
+      const entries = await host.harness.behavior.resolveProviderEnv(providerId, {
+        threadId: null,
+        projectId: null,
+        hostId: "host-one",
+      });
+      const variable = providerId === "codex"
+        ? "CODEX_OPENAI_BASE_URL"
+        : "ANTHROPIC_BASE_URL";
+      expect(entries.find((entry) => entry.name === variable)?.value).toEqual({
+        serverPath: `/api/v1/plugins/account-pool-balanced/http${providerId === "codex" ? "/v1" : ""}`,
+      });
+    },
+  );
+
   it("routes provider environments through an independently installed plugin identity", async () => {
     const dataDir = await mkdtemp(path.join(tmpdir(), "bb-balanced-pool-"));
     const host = createFakePluginHost({
