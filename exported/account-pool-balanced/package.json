@@ -6,7 +6,7 @@
   "description": "Balance new Claude and Codex conversations by account usage, with durable per-conversation account assignments.",
   "engines": {
     "bb": ">=0.0",
-    "bbPluginSdk": ">=0.6.132"
+    "bbPluginSdk": ">=0.6.157"
   },
   "bb": {
     "name": "Balanced Account Pooler",
@@ -27,7 +27,7 @@
     "@dnd-kit/core": "^6.3.1",
     "@dnd-kit/sortable": "^10.0.0",
     "@dnd-kit/utilities": "^3.2.2",
-    "@get-bb/plugin-sdk": "0.6.132",
+    "@get-bb/plugin-sdk": "0.6.157",
     "@radix-ui/react-collapsible": "^1.1.16",
     "@radix-ui/react-scroll-area": "^1.2.14",
     "@radix-ui/react-slot": "^1.3.0",
