@@ -398,6 +398,16 @@ describe("Account Pool config schema", () => {
 });
 
 describe("Account Pool plugin", () => {
+  it("authenticates a pooled Claude request after a remote proxy replaces Authorization", async () => {
+    const fixture = await createFixture({ upstreamUrl: "https://upstream.example", options: { fetch: async () => Response.json({ ok: true }) } });
+    const response = await fixture.host.harness.behavior.fetchHttp("POST", "/v1/messages", {
+      headers: { authorization: "Bearer remote-machine-host-key", "x-bb-account-pool-token": fixture.key, "content-type": "application/json" },
+      body: JSON.stringify({ model: "claude-opus-4", messages: [] }),
+    });
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ ok: true });
+  });
+
 
   it.each(["claude-code", "codex"])(
     "routes %s health probes without a thread",
@@ -1838,6 +1848,11 @@ describe("Account Pool plugin", () => {
         name: "ANTHROPIC_AUTH_TOKEN",
         value: fixture.key,
         reason: "Account Pooler hub token for this machine",
+      },
+      {
+        name: "ANTHROPIC_CUSTOM_HEADERS",
+        value: `x-bb-account-pool-token: ${fixture.key}`,
+        reason: "A remote machine's bb proxy replaces Authorization with its host key, so the hub reads this machine's token from its own header",
       },
       {
         name: "ENABLE_TOOL_SEARCH",
@@ -7780,7 +7795,7 @@ describe("Account Pool nested proxy", () => {
   });
 
   const PROVIDER_ENV = {
-    claude: ["ANTHROPIC_BASE_URL", "ANTHROPIC_AUTH_TOKEN"],
+    claude: ["ANTHROPIC_BASE_URL", "ANTHROPIC_AUTH_TOKEN", "ANTHROPIC_CUSTOM_HEADERS"],
     codex: ["CODEX_OPENAI_BASE_URL", "CODEX_POOL_AUTH_TOKEN"],
   } as const;
 
@@ -7853,6 +7868,7 @@ describe("Account Pool nested proxy", () => {
     expect(envNames(entries)).toEqual([
       "ANTHROPIC_BASE_URL",
       "ANTHROPIC_AUTH_TOKEN",
+      "ANTHROPIC_CUSTOM_HEADERS",
       "ENABLE_TOOL_SEARCH",
       "_CLAUDE_CODE_ASSUME_FIRST_PARTY_BASE_URL",
       "ENABLE_PROMPT_CACHING_1H",
