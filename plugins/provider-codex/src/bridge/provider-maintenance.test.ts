@@ -6,30 +6,10 @@ import { resetChatGptCloudflareCookiesForTests } from "../ai/chatgpt-fetch.js";
 import {
   __testing,
   getCodexProviderHealth,
+  getCodexProviderInstallationRun,
   getCodexProviderInstallationStatus,
   getCodexProviderUsage,
 } from "./provider-maintenance.js";
-
-function installationStatus() {
-  return {
-    executableName: "codex",
-    executablePath: "/usr/local/bin/codex",
-    installed: true,
-    installSource: "npmGlobal" as const,
-    currentVersion: "1.0.0",
-    latestVersion: "1.1.0",
-    minimumSupportedVersion: "0.136.0",
-    npmPackageName: "@openai/codex",
-    npmGlobalPackageVersion: "1.0.0",
-    installAction: {
-      kind: "update" as const,
-      label: "Update" as const,
-      command: "codex update",
-    },
-    needsUpdate: true,
-    versionUnsupported: false,
-  };
-}
 
 describe("Codex provider maintenance", () => {
   it("normalizes subscription windows and plan labels at the plugin boundary", () => {
@@ -79,26 +59,6 @@ describe("Codex provider maintenance", () => {
     expect(
       __testing.minimumSupportedVersionForRequirement("thread_rewind"),
     ).toBe("0.143.0");
-  });
-
-  it("resolves a fresh typed update plan and rejects a stale action", () => {
-    expect(
-      __testing.buildProviderInstallationRun(installationStatus(), "update"),
-    ).toEqual({
-      available: true,
-      command: {
-        command: "codex",
-        args: ["update"],
-        displayCommand: "codex update",
-      },
-      verification: { kind: "version_at_least", version: "1.1.0" },
-    });
-    expect(
-      __testing.buildProviderInstallationRun(installationStatus(), "install"),
-    ).toEqual({
-      available: false,
-      message: "Codex install is no longer available on this host.",
-    });
   });
 });
 
@@ -195,6 +155,90 @@ describe("Codex credential health and usage", () => {
       expect(status.versionUnsupported).toBe(unsupported);
       expect(status.latestVersion).toBeNull();
       await expect(fs.stat(marker)).rejects.toMatchObject({ code: "ENOENT" });
+    },
+  );
+
+  it.each(["direct", "shim", "external"])(
+    "uses the package manager for the selected %s Codex executable",
+    async (kind) => {
+      const binDir = path.join(homeDir, "bin");
+      const codex = path.join(binDir, "codex");
+      const mise = path.join(binDir, "mise");
+      const installRoot = path.join(homeDir, "mise", "0.150.0");
+      const installedCodex = path.join(installRoot, "bin", "codex");
+      const tool = "aqua:openai/codex";
+      const outdated = path.join(homeDir, "outdated.json");
+      await fs.mkdir(path.dirname(installedCodex), { recursive: true });
+      await fs.copyFile(codex, installedCodex);
+      await fs.writeFile(
+        mise,
+        `#!/bin/sh
+case "${"$"}{0##*/}:$*" in
+  codex:--version) echo 'codex-cli 0.150.0' ;;
+  'mise:which codex') echo '${installedCodex}' ;;
+  'mise:ls --current --json') echo '${JSON.stringify({
+    [tool]: [{ install_path: installRoot, installed: true }],
+  })}' ;;
+  'mise:outdated --json ${tool}') /bin/cat '${outdated}' ;;
+  *) exit 1 ;;
+esac
+`,
+        { mode: 0o755 },
+      );
+      await fs.writeFile(
+        path.join(binDir, "npm"),
+        '#!/bin/sh\n[ "$1" = view ] && echo 0.999.0\n',
+        { mode: 0o755 },
+      );
+      if (kind !== "external") {
+        await fs.unlink(codex);
+        await fs.symlink(kind === "shim" ? mise : installedCodex, codex);
+      }
+      await fs.writeFile(outdated, "{}");
+      const managed = kind !== "external";
+      await expect(getCodexProviderInstallationStatus()).resolves.toMatchObject(
+        {
+          latestVersion: managed ? "0.150.0" : "0.999.0",
+          needsUpdate: !managed,
+          installAction: managed ? null : { command: "codex update" },
+        },
+      );
+
+      await fs.writeFile(
+        outdated,
+        JSON.stringify({ [tool]: { latest: "0.151.0" } }),
+      );
+      await expect(getCodexProviderInstallationStatus()).resolves.toMatchObject(
+        {
+          latestVersion: managed ? "0.151.0" : "0.999.0",
+          installAction: {
+            command: managed ? `mise upgrade ${tool}` : "codex update",
+          },
+        },
+      );
+      await expect(getCodexProviderInstallationRun("update")).resolves.toEqual({
+        available: true,
+        command: managed
+          ? {
+              command: mise,
+              args: ["upgrade", tool],
+              displayCommand: `mise upgrade ${tool}`,
+            }
+          : {
+              command: "codex",
+              args: ["update"],
+              displayCommand: "codex update",
+            },
+        verification: {
+          kind: "version_at_least",
+          version: managed ? "0.151.0" : "0.999.0",
+        },
+      });
+      await expect(
+        getCodexProviderInstallationRun("install"),
+      ).resolves.toMatchObject({
+        available: false,
+      });
     },
   );
 
